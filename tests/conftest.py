@@ -36,6 +36,8 @@ def finance_record(record_id: str = "record-1") -> dict[str, Any]:
         ),
         "research_role": "paraphrase_evaluation",
         "training_eligible": False,
+        "document_id": "finance-policy-document",
+        "source_record_id": "source-finance-policy-7.4",
         "fact_group_id": "finance-policy-7.4",
         "source_evidence": {
             "text": (

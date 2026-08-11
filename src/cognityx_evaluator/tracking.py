@@ -9,6 +9,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from cognityx_observability import (
+    ArtifactReference,
+    MLflowExporter,
+    ObservationContext,
+    ObservationSession,
+)
+
 from cognityx_evaluator.configuration import TrackingConfig
 
 
@@ -35,7 +42,7 @@ class NoOpTracker:
 
 
 class MLflowTracker:
-    """Log compact metrics and Storage references without copying blobs."""
+    """Compatibility tracker delegating backend mechanics to Observability."""
 
     def __init__(
         self,
@@ -43,59 +50,58 @@ class MLflowTracker:
         *,
         mlflow_module: Any | None = None,
     ) -> None:
-        if mlflow_module is None:
-            try:
-                import mlflow as selected_module
-            except ImportError as exc:
-                raise RuntimeError(
-                    "MLflow tracking requires cognityx-evaluator[tracking]"
-                ) from exc
-        else:
-            selected_module = mlflow_module
         self.config = config
-        self.mlflow: Any = selected_module
+        self.mlflow_module = mlflow_module
 
     def track(self, payload: Mapping[str, Any]) -> TrackingResult:
-        if self.config.tracking_uri:
-            self.mlflow.set_tracking_uri(self.config.tracking_uri)
-        self.mlflow.set_experiment(self.config.experiment_name)
         identity = dict(payload["identity"])
-        tags = {
-            "cognityx.component": "evaluator",
-            "cognityx.experiment_id": identity.get("experiment_id"),
-            "cognityx.comparison_id": identity.get("comparison_id"),
-            "cognityx.inference_pair_id": identity.get("inference_pair_id"),
-            "cognityx.evaluator_run_id": identity.get("evaluator_run_id"),
-            "cognityx.research_role": identity.get("research_role"),
-            "cognityx.evaluation_set_id": identity.get("evaluation_set_id"),
-        }
-        tags = {key: str(value) for key, value in tags.items() if value is not None}
-        if self.config.parent_run_id:
-            tags["mlflow.parentRunId"] = self.config.parent_run_id
-        active = self.mlflow.start_run(
-            run_name=f"evaluator-{identity.get('evaluator_run_id')}",
-            tags=tags,
+        references = dict(payload["references"])
+        checksums = dict(payload["checksums"])
+        run_id = identity.get("evaluator_run_id")
+        experiment_name = self.config.experiment_name
+        if not experiment_name:
+            raise ValueError("MLflow tracking requires experiment_name")
+        session = ObservationSession(
+            ObservationContext(
+                component="evaluator",
+                operation="evaluate_pair",
+                run_id=str(run_id) if run_id else None,
+                parent_run_id=self.config.parent_run_id,
+                idempotency_key=(
+                    str(references["evaluator_manifest_uri"])
+                    if references.get("evaluator_manifest_uri")
+                    else None
+                ),
+                attributes=identity,
+            ),
+            MLflowExporter(
+                tracking_uri=self.config.tracking_uri,
+                experiment_name=experiment_name,
+                run_name=f"evaluator-{run_id}",
+                mlflow_module=self.mlflow_module,
+            ),
+            failure_policy="error",
         )
-        run_id = getattr(getattr(active, "info", None), "run_id", None)
-        try:
-            self.mlflow.log_metrics(_summary_metrics(payload["summary"]))
-            reference_tags = {
-                f"storage.reference.{key}": str(value)[:5000]
-                for key, value in dict(payload["references"]).items()
-                if value is not None
-            }
-            checksum_tags = {
-                f"storage.checksum.{key}": str(value)
-                for key, value in dict(payload["checksums"]).items()
-                if value is not None
-            }
-            self.mlflow.set_tags({**reference_tags, **checksum_tags})
-            self.mlflow.end_run(status="FINISHED")
-        except Exception:
-            self.mlflow.end_run(status="FAILED")
-            raise
+        started = session.start()
+        session.metrics(_summary_metrics(payload["summary"]))
+        session.artifacts(
+            ArtifactReference(
+                name=str(name),
+                uri=str(uri),
+                checksum=(
+                    str(checksums.get(str(name).removesuffix("_uri")))
+                    if checksums.get(str(name).removesuffix("_uri"))
+                    else None
+                ),
+            )
+            for name, uri in references.items()
+            if uri is not None
+        )
+        result = session.finish(attributes={"storage_publication_authoritative": True})
         return TrackingResult(
-            status="completed", backend="mlflow", external_run_id=run_id
+            status=result.status,
+            backend=result.backend,
+            external_run_id=result.external_run_id or started.external_run_id,
         )
 
 

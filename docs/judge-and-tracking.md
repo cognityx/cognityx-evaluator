@@ -17,3 +17,9 @@ remote tracking URI, an experiment name, a parent run ID, and `warn` or `error`
 failure policy. It logs compact summary metrics and Storage references only.
 Prediction and score blobs remain in Storage. With `warn`, tracking failure does
 not invalidate the already-published Storage run.
+
+The existing Evaluator tracking configuration and tracker imports are retained
+as compatibility adapters over `cognityx-observability`. Evaluator still owns
+role-separated summary preparation; the shared package owns NoOp and MLflow
+session mechanics, parent relationships, artifact-reference export, and
+failure containment.

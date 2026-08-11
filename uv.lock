@@ -468,6 +468,7 @@ name = "cognityx-evaluator"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "cognityx-observability" },
     { name = "cognityx-storage" },
 ]
 
@@ -487,6 +488,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cognityx-observability", git = "https://github.com/cognityx/cognityx-observability.git?rev=b02ec3c103d0b3fd22b7c33888155b763d6baa9f" },
     { name = "cognityx-storage", git = "https://github.com/cognityx/cognityx-storage.git?rev=4b47b898b2fb465263d8c44350d4241f52b13c90" },
     { name = "mlflow", marker = "extra == 'tracking'", specifier = ">=3.0" },
 ]
@@ -499,6 +501,14 @@ dev = [
     { name = "mypy", specifier = ">=1.17" },
     { name = "pytest", specifier = ">=8" },
     { name = "ruff", specifier = ">=0.12" },
+]
+
+[[package]]
+name = "cognityx-observability"
+version = "0.1.0"
+source = { git = "https://github.com/cognityx/cognityx-observability.git?rev=b02ec3c103d0b3fd22b7c33888155b763d6baa9f#b02ec3c103d0b3fd22b7c33888155b763d6baa9f" }
+dependencies = [
+    { name = "cognityx-resource" },
 ]
 
 [[package]]

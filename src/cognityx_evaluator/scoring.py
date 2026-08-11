@@ -232,6 +232,8 @@ def score_pair_rows(
             {
                 "schema": SCORE_SCHEMA,
                 "evaluation_record_id": record["record_id"],
+                "document_id": record.get("document_id"),
+                "source_record_id": record.get("source_record_id"),
                 "fact_group_id": record.get("fact_group_id"),
                 "knowledge_unit_id": record.get("knowledge_unit_id"),
                 "research_role": role,
