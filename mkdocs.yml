@@ -16,6 +16,7 @@ nav:
   - Input and output contracts: contracts.md
   - Deterministic gates: deterministic-gates.md
   - Semantic judge and tracking: judge-and-tracking.md
+  - Research readiness: research-readiness.md
   - Python API: api.md
 markdown_extensions:
   - admonition
