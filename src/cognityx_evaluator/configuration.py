@@ -16,7 +16,7 @@ class JudgeConfig:
     backend: str = "vllm"
     profile: str = "bf16"
     model_revision: str | None = None
-    prompt_version: str = "paper-a-semantic-judge/v1"
+    prompt_version: str = "candidate-blind-semantic-judge/v1"
     temperature: float = 0.0
     seed: int | None = 0
     timeout_seconds: float = 120.0
@@ -86,7 +86,7 @@ class TrackingConfig:
 class EvaluatorConfig:
     """Stable rule and plan versions used by one evaluator run."""
 
-    plan_version: str = "paper-a-grounded-correct/v1"
+    plan_version: str = "grounded-correct-evaluation/v1"
     deterministic_rule_version: str = "typed-deterministic-gates/v2"
     judge: JudgeConfig | None = None
     tracking: TrackingConfig = field(default_factory=TrackingConfig)

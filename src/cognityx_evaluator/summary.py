@@ -1,4 +1,4 @@
-"""Role-separated Paper-A summary metrics."""
+"""Role-separated research evaluation summary metrics."""
 
 from __future__ import annotations
 

@@ -114,8 +114,11 @@ class FakeMLflow:
         self.calls.append(("start", kwargs))
         return SimpleNamespace(info=SimpleNamespace(run_id="mlflow-run"))
 
-    def log_metrics(self, values):
-        self.calls.append(("metrics", values))
+    def log_metric(self, name, value, **kwargs):
+        self.calls.append(("metric", (name, value, kwargs.get("step"))))
+
+    def set_tag(self, name, value):
+        self.calls.append(("tag", (name, value)))
 
     def set_tags(self, values):
         self.calls.append(("tags", values))
@@ -161,8 +164,12 @@ def test_mlflow_logs_compact_metrics_and_storage_references_only():
     start = next(value for name, value in fake.calls if name == "start")
     assert start["tags"]["cognityx.component"] == "evaluator"
     assert start["tags"]["mlflow.parentRunId"] == "pair-parent"
-    tags = next(value for name, value in fake.calls if name == "tags")
-    assert tags["storage.reference.evaluator_manifest_uri"] == "storage://manifest"
+    tags = {}
+    for name, value in fake.calls:
+        if name == "tags":
+            tags.update(value)
+    assert tags["cognityx.storage.evaluator_manifest_uri.uri"] == "storage://manifest"
+    assert any(name == "metric" for name, _ in fake.calls)
     assert all(name != "artifact" for name, _ in fake.calls)
 
 
@@ -183,7 +190,7 @@ def test_real_mlflow_sqlite_tracker(tmp_path):
     run = client.get_run(result.external_run_id)
     assert run.data.tags["cognityx.component"] == "evaluator"
     assert (
-        run.data.tags["storage.reference.evaluator_manifest_uri"]
+        run.data.tags["cognityx.storage.evaluator_manifest_uri.uri"]
         == "storage://manifest"
     )
 
