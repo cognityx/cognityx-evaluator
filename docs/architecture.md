@@ -12,7 +12,10 @@ The evaluator has four narrow stages:
    manifest last as the completed-run signal.
 
 Pair comparison happens only after both candidate scores exist. No language
-model is asked which candidate wins.
+model is asked which candidate wins. A base win, adapter win, or tie requires
+two finalized Boolean `grounded_correct` endpoints. If either endpoint is
+unknown or either evaluation is incomplete, the outcome is
+`comparison_unresolved`.
 
 The evaluator never changes frozen evaluation records, retrieves extra source
 material, rewrites a reference answer, or produces a corrected gold answer.

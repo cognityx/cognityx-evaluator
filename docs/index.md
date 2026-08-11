@@ -22,3 +22,9 @@ Exact checks run before any model judge. When meaning remains unresolved, an
 optional judge is called only through Cognityx Inference. It sees one candidate
 at a time without treatment labels. Storage is authoritative; MLflow is an
 optional searchable index.
+
+An exact check can prove that a required identifier or number is present, but
+presence alone does not prove what the sentence means. Positive semantic
+scores are therefore conservative, and a base-versus-adapter result is reported
+only when both answers have a finalized score. Missing evidence is reported as
+an unresolved comparison, not as a tie.

@@ -175,13 +175,21 @@ def derive_pair_outcome(
     adapter: CandidateScore,
 ) -> PairOutcome:
     """Compare frozen independent scores without asking a language model."""
-    if not base.scorable and not adapter.scorable:
-        return PairOutcome.NEITHER_SCORABLE
-    if base.grounded_correct is True and adapter.grounded_correct is not True:
+    if not (_has_final_primary_endpoint(base) and _has_final_primary_endpoint(adapter)):
+        return PairOutcome.COMPARISON_UNRESOLVED
+    if base.grounded_correct is adapter.grounded_correct:
+        return PairOutcome.TIE
+    if base.grounded_correct is True:
         return PairOutcome.BASE_WIN
-    if adapter.grounded_correct is True and base.grounded_correct is not True:
-        return PairOutcome.ADAPTER_WIN
-    return PairOutcome.TIE
+    return PairOutcome.ADAPTER_WIN
+
+
+def _has_final_primary_endpoint(score: CandidateScore) -> bool:
+    return (
+        score.generation_status is GenerationStatus.COMPLETE
+        and score.evaluation_status is EvaluationStatus.SCORED
+        and (score.grounded_correct is True or score.grounded_correct is False)
+    )
 
 
 def score_pair_rows(

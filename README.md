@@ -19,10 +19,11 @@ DataForge freezes evaluation data
 Checks that have an exact answer run first. For example, the evaluator can
 verify an exact identifier, a number with its role and unit, or every member of
 a required set. These are deterministic checks: the same input always produces
-the same result. Only unresolved meaning is sent to an optional semantic judge,
-and that judge sees one answer without being told whether it came from the base
-model or adapter. This hiding of treatment identity is called candidate
-blindness.
+the same result. Finding a required value proves coverage, but it does not by
+itself prove the meaning of the sentence. Only unresolved meaning is sent to an
+optional semantic judge, and that judge sees one answer without being told
+whether it came from the base model or adapter. This hiding of treatment
+identity is called candidate blindness.
 
 Cognityx Storage is the authoritative record. MLflow is an optional secondary
 index and is disabled by default.

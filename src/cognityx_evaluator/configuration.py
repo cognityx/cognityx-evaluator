@@ -87,7 +87,7 @@ class EvaluatorConfig:
     """Stable rule and plan versions used by one evaluator run."""
 
     plan_version: str = "paper-a-grounded-correct/v1"
-    deterministic_rule_version: str = "typed-deterministic-gates/v1"
+    deterministic_rule_version: str = "typed-deterministic-gates/v2"
     judge: JudgeConfig | None = None
     tracking: TrackingConfig = field(default_factory=TrackingConfig)
 

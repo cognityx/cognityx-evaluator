@@ -40,7 +40,7 @@ class PairOutcome(StrEnum):
     BASE_WIN = "base_win"
     ADAPTER_WIN = "adapter_win"
     TIE = "tie"
-    NEITHER_SCORABLE = "neither_scorable"
+    COMPARISON_UNRESOLVED = "comparison_unresolved"
 
 
 @dataclass(frozen=True, slots=True)

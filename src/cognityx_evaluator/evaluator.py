@@ -86,7 +86,7 @@ class Evaluator:
             "plan_version": self.config.plan_version,
             "deterministic_rule_version": self.config.deterministic_rule_version,
             "candidate_blind": True,
-            "comparison_policy": "grounded-correct-after-independent-scoring/v1",
+            "comparison_policy": "grounded-correct-after-independent-scoring/v2",
         }
         publication = self.publisher.publish(
             evaluator_run_id=run_id,

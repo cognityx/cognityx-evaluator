@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -33,34 +32,6 @@ _NUMBER_WORDS = {
     "nineteen": "19",
     "twenty": "20",
 }
-_STOP_WORDS = frozenset(
-    {
-        "a",
-        "an",
-        "and",
-        "are",
-        "as",
-        "at",
-        "be",
-        "by",
-        "for",
-        "from",
-        "has",
-        "have",
-        "in",
-        "is",
-        "it",
-        "must",
-        "of",
-        "on",
-        "or",
-        "that",
-        "the",
-        "their",
-        "to",
-        "with",
-    }
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,35 +134,33 @@ def evaluate_deterministically(
         correctness_failures.append("fatal_contradiction")
 
     evaluated = [item for item in checks if item["status"] != "unresolved"]
+    reference_equivalent = _same_text(candidate, _reference(record))
     if missing:
         completeness = DimensionStatus.FAILED
-    elif specifications and len(evaluated) == len(specifications):
+    elif reference_equivalent or (
+        specifications and len(evaluated) == len(specifications)
+    ):
         completeness = DimensionStatus.PASSED
     else:
         completeness = DimensionStatus.UNRESOLVED
 
     if correctness_failures:
         correctness = DimensionStatus.FAILED
-    elif evaluated:
+    elif reference_equivalent:
         correctness = DimensionStatus.PASSED
     else:
         correctness = DimensionStatus.UNRESOLVED
 
-    adequate_typed_facts = bool(specifications) and len(evaluated) == len(
-        specifications
-    )
     if contradictions:
         fatal_contradiction: bool | None = True
-    elif adequate_typed_facts or _same_text(candidate, _reference(record)):
+    elif reference_equivalent:
         fatal_contradiction = False
     else:
         fatal_contradiction = None
 
     if unsupported or contradictions:
         source_faithfulness = DimensionStatus.FAILED
-    elif _same_text(candidate, _reference(record)):
-        source_faithfulness = DimensionStatus.PASSED
-    elif adequate_typed_facts and _candidate_uses_frozen_vocabulary(record, candidate):
+    elif reference_equivalent:
         source_faithfulness = DimensionStatus.PASSED
     else:
         source_faithfulness = DimensionStatus.UNRESOLVED
@@ -355,7 +324,7 @@ def _numeric_role_present(
         window = tokens[max(0, position - 4) : position + 5]
         role_matches = not role_terms or any(term in window for term in role_terms)
         unit_matches = not unit_terms or all(
-            any(token.rstrip("s") == unit.rstrip("s") for token in window)
+            any(_same_unit_token(token, unit) for token in window)
             for unit in unit_terms
         )
         if role_matches and unit_matches:
@@ -377,12 +346,16 @@ def _another_number_for_role(
         if (not role_terms or any(term in window for term in role_terms)) and (
             not unit_terms
             or all(
-                any(value.rstrip("s") == unit.rstrip("s") for value in window)
+                any(_same_unit_token(value, unit) for value in window)
                 for unit in unit_terms
             )
         ):
             return True
     return False
+
+
+def _same_unit_token(value: str, unit: str) -> bool:
+    return value.strip("._-").rstrip("s") == unit.strip("._-").rstrip("s")
 
 
 def _role_terms(specification: Mapping[str, Any]) -> list[str]:
@@ -458,24 +431,6 @@ def _reference(record: Mapping[str, Any]) -> str:
 
 def _same_text(first: str, second: str) -> bool:
     return bool(second.strip()) and _normalize(first) == _normalize(second)
-
-
-def _candidate_uses_frozen_vocabulary(
-    record: Mapping[str, Any],
-    candidate: str,
-) -> bool:
-    frozen = " ".join(
-        (
-            str(record.get("question") or record.get("input") or ""),
-            _reference(record),
-            json.dumps(record.get("source_evidence"), sort_keys=True, default=str),
-            json.dumps(record.get("record_provenance"), sort_keys=True, default=str),
-            json.dumps(record.get("source_answerability"), sort_keys=True, default=str),
-        )
-    )
-    supported = set(_normalize(frozen).split()) | _STOP_WORDS
-    candidate_tokens = set(_normalize(candidate).split()) - _STOP_WORDS
-    return bool(candidate_tokens) and candidate_tokens.issubset(supported)
 
 
 def _mapping(value: Any) -> Mapping[str, Any]:
