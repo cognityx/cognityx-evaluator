@@ -77,7 +77,10 @@ def test_manifest_is_written_last_and_contains_authoritative_references(tmp_path
     with fixture.runtime.resolve_uri(
         result.manifest["scores_uri"], role_name="artifact"
     ).open() as source:
-        assert b'"schema":"cognityx.evaluator.score/v1"' in source.readline()
+        score = source.readline()
+        assert b'"schema":"cognityx.evaluator.score/v1"' in score
+        assert b'"document_id":"finance-policy-document"' in score
+        assert b'"source_record_id":"source-finance-policy-7.4"' in score
 
 
 def test_immutable_conflict_is_rejected(tmp_path):
