@@ -1,0 +1,38 @@
+site_name: Cognityx Evaluator
+site_description: Candidate-blind scoring and certification of saved inference pairs
+repo_name: cognityx-evaluator
+repo_url: https://github.com/cognityx/cognityx-evaluator
+docs_dir: docs
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - content.code.copy
+nav:
+  - Cognityx Home: https://cognityx.github.io/
+  - Home: index.md
+  - Architecture and ownership: architecture.md
+  - Input and output contracts: contracts.md
+  - Deterministic gates: deterministic-gates.md
+  - Semantic judge and tracking: judge-and-tracking.md
+  - Python API: api.md
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: google
+            show_source: true
+            show_root_heading: true
+            members_order: source
+strict: true
