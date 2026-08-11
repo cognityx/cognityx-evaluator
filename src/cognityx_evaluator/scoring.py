@@ -20,6 +20,7 @@ from cognityx_evaluator.judge import SemanticJudge, build_blind_payload
 from cognityx_evaluator.loader import PairBundle
 
 _INFRASTRUCTURE_REASONS = frozenset({"cancelled", "content_filter", "error", "timeout"})
+SCORE_SCHEMA = "cognityx.evaluator.score/v1"
 
 
 def generation_status(prediction: Mapping[str, Any]) -> GenerationStatus:
@@ -221,6 +222,7 @@ def score_pair_rows(
         attempts.extend((*base_attempts, *adapter_attempts))
         rows.append(
             {
+                "schema": SCORE_SCHEMA,
                 "evaluation_record_id": record["record_id"],
                 "fact_group_id": record.get("fact_group_id"),
                 "knowledge_unit_id": record.get("knowledge_unit_id"),

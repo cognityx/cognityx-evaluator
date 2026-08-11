@@ -5,11 +5,12 @@ by a `storage://` URI. The loader verifies its checksum and follows its two run
 references through Storage. It also verifies the DataForge evaluation manifest
 and records referenced by the pair.
 
-Each `scores.jsonl` row represents one evaluation record. It contains separate
-base and adapter scores, raw candidates for audit, prediction references,
-generation status, correctness, required-fact completeness, fatal
-contradiction, source faithfulness, deterministic evidence, optional semantic
-evidence, reason codes, grounded-correct status, and a derived pair outcome.
+Each `cognityx.evaluator.score/v1` row in `scores.jsonl` represents one
+evaluation record. It contains separate base and adapter scores, raw candidates
+for audit, prediction references, generation status, correctness, required-fact
+completeness, fatal contradiction, source faithfulness, deterministic evidence,
+optional semantic evidence, reason codes, grounded-correct status, and a
+derived pair outcome.
 
 Generation status is one of `complete`, `truncated`, `empty`, `malformed`, or
 `infrastructure_failure`. Inference `finish_reason=length` always becomes

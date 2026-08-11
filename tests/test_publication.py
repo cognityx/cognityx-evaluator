@@ -74,6 +74,10 @@ def test_manifest_is_written_last_and_contains_authoritative_references(tmp_path
     assert result.manifest["summary_uri"].endswith("/summary.json")
     assert result.manifest["judge_attempts_uri"] is None
     assert result.manifest["manifest_checksum"]
+    with fixture.runtime.resolve_uri(
+        result.manifest["scores_uri"], role_name="artifact"
+    ).open() as source:
+        assert b'"schema":"cognityx.evaluator.score/v1"' in source.readline()
 
 
 def test_immutable_conflict_is_rejected(tmp_path):
