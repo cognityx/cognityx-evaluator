@@ -47,7 +47,7 @@ def test_explicit_judge_config_reports_hash_without_secret_value(
 ) -> None:
     path = tmp_path / "judge.toml"
     path.write_text(
-        '[judge]\n'
+        "[judge]\n"
         'base_url="https://user:password@example.test/v1?access_token=URI_SECRET"\n'
         'model="judge"\napi_key_env="SECRET_VALUE"\n',
         encoding="utf-8",
@@ -56,9 +56,10 @@ def test_explicit_judge_config_reports_hash_without_secret_value(
     assert main(["config", "validate", "--judge-config", str(path)]) == 0
     output = capsys.readouterr().out
     shown = json.loads(output)
-    assert shown["master_config"]["sha256"] == __import__("hashlib").sha256(
-        path.read_bytes()
-    ).hexdigest()
+    assert (
+        shown["master_config"]["sha256"]
+        == __import__("hashlib").sha256(path.read_bytes()).hexdigest()
+    )
     assert "user:password" not in output
     assert "URI_SECRET" not in output
     assert "SECRET_VALUE" not in output
@@ -69,7 +70,6 @@ def test_explicit_judge_config_reports_hash_without_secret_value(
 
 def test_missing_judge_config_returns_nonzero_json(tmp_path, capsys) -> None:
     assert (
-        main(["config", "validate", "--judge-config", str(tmp_path / "missing")])
-        == 2
+        main(["config", "validate", "--judge-config", str(tmp_path / "missing")]) == 2
     )
     assert json.loads(capsys.readouterr().out)["valid"] is False

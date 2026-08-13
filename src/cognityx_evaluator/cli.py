@@ -151,9 +151,7 @@ class JudgeConfigResolution:
             "judge": _safe_value(asdict(self.judge)) if self.judge else None,
         }
         effective_keys = (
-            sorted(f"judge.{name}" for name in asdict(self.judge))
-            if self.judge
-            else []
+            sorted(f"judge.{name}" for name in asdict(self.judge)) if self.judge else []
         )
         return {
             "component": "evaluator",
@@ -166,12 +164,14 @@ class JudgeConfigResolution:
                 "sha256": self.file_sha256,
             },
             "config_layers": (
-                [{
-                    "path": str(self.path),
-                    "selected_by": "explicit",
-                    "sha256": self.file_sha256,
-                    "changed_keys": list(self.changed_keys),
-                }]
+                [
+                    {
+                        "path": str(self.path),
+                        "selected_by": "explicit",
+                        "sha256": self.file_sha256,
+                        "changed_keys": list(self.changed_keys),
+                    }
+                ]
                 if self.path is not None
                 else []
             ),
@@ -210,8 +210,7 @@ def resolve_judge_configuration(path: str | Path | None) -> JudgeConfigResolutio
 
 def _safe_value(value: Any, key: str = "") -> Any:
     if any(
-        marker in key.lower()
-        for marker in ("secret", "password", "token", "api_key")
+        marker in key.lower() for marker in ("secret", "password", "token", "api_key")
     ):
         return "<redacted>" if value is not None else None
     if isinstance(value, dict):
@@ -231,18 +230,20 @@ def _redacted_uri(value: str) -> str:
         if parsed.username is not None or parsed.password is not None
         else parsed.netloc
     )
-    query = urlencode([
-        (
-            name,
-            "<redacted>"
-            if any(
-                marker in name.lower()
-                for marker in ("secret", "password", "token", "api_key")
+    query = urlencode(
+        [
+            (
+                name,
+                "<redacted>"
+                if any(
+                    marker in name.lower()
+                    for marker in ("secret", "password", "token", "api_key")
+                )
+                else item,
             )
-            else item,
-        )
-        for name, item in parse_qsl(parsed.query, keep_blank_values=True)
-    ])
+            for name, item in parse_qsl(parsed.query, keep_blank_values=True)
+        ]
+    )
     return urlunsplit((parsed.scheme, netloc, parsed.path, query, parsed.fragment))
 
 
