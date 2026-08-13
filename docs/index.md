@@ -40,6 +40,17 @@ cognityx-evaluator config show
 cognityx-evaluator config validate --judge-config judge.toml
 ```
 
+Add `--human` when a person is reading a configuration report or completed
+pair-evaluation result. JSON remains the unchanged default. The readable view
+uses the same already-redacted payload and never causes configuration inspection
+to load a pair, contact a judge/provider, initialize tracking, or publish.
+
+```bash
+cognityx-evaluator config show --human
+cognityx-evaluator config validate --judge-config judge.toml --human
+cognityx-evaluator evaluate pair --pair-manifest <storage-uri> --human
+```
+
 Without a judge file, the report truthfully shows the built-in
 deterministic-only state. With a file, it reports the normalized path, exact
 file-byte SHA-256, secret-safe effective judge identity, and validation result.

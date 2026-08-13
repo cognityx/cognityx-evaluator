@@ -20,6 +20,7 @@ from cognityx_evaluator.configuration import (
 )
 from cognityx_evaluator.errors import EvaluatorError
 from cognityx_evaluator.evaluator import evaluate_pair
+from cognityx_evaluator.human import render_human
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -31,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("show", "validate"):
         selected = config_commands.add_parser(name)
         selected.add_argument("--judge-config", type=Path)
+        selected.add_argument("--human", action="store_true")
     evaluate = commands.add_parser("evaluate", help="Score saved Inference output")
     targets = evaluate.add_subparsers(dest="target", required=True)
     pair = targets.add_parser("pair", help="Score one verified base/adapter pair")
@@ -51,6 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("warn", "error"),
         default="warn",
     )
+    pair.add_argument("--human", action="store_true")
     return parser
 
 
@@ -63,9 +66,9 @@ def main(argv: list[str] | None = None) -> int:
             report = resolve_judge_configuration(args.judge_config).to_dict()
         except (OSError, UnicodeError, ValueError, KeyError, TypeError) as exc:
             report = _config_error(args.judge_config, exc)
-            print(json.dumps(report, indent=2, sort_keys=True))
+            _write(report, human=args.human)
             return 2
-        print(json.dumps(report, indent=2, sort_keys=True))
+        _write(report, human=args.human)
         return 0
     try:
         runtime = _storage_runtime(args.storage_config, args.storage_root)
@@ -95,25 +98,30 @@ def main(argv: list[str] | None = None) -> int:
                 "message": str(exc),
             }
         )
-        parser.exit(2, json.dumps(payload, sort_keys=True) + "\n")
-    print(
-        json.dumps(
-            {
-                "status": "completed",
-                "evaluator_run_id": result.manifest["evaluator_run_id"],
-                "manifest_uri": result.manifest_uri,
-                "manifest_checksum": result.manifest["manifest_checksum"],
-                "tracking": {
-                    "status": result.tracking.status,
-                    "backend": result.tracking.backend,
-                    "external_run_id": result.tracking.external_run_id,
-                },
-            },
-            indent=2,
-            sort_keys=True,
+        message = (
+            render_human(payload) if args.human else json.dumps(payload, sort_keys=True)
         )
-    )
+        parser.exit(2, message + "\n")
+    payload = {
+        "status": "completed",
+        "evaluator_run_id": result.manifest["evaluator_run_id"],
+        "manifest_uri": result.manifest_uri,
+        "manifest_checksum": result.manifest["manifest_checksum"],
+        "tracking": {
+            "status": result.tracking.status,
+            "backend": result.tracking.backend,
+            "external_run_id": result.tracking.external_run_id,
+        },
+    }
+    _write(payload, human=args.human)
     return 0
+
+
+def _write(value: Any, *, human: bool) -> None:
+    if human:
+        print(render_human(value))
+    else:
+        print(json.dumps(value, indent=2, sort_keys=True))
 
 
 def _storage_runtime(
