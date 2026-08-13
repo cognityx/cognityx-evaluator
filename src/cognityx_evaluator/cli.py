@@ -5,8 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import tomllib
+from dataclasses import asdict, dataclass
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from cognityx_storage import StorageConfig, StorageRuntime
 
@@ -23,6 +26,11 @@ def build_parser() -> argparse.ArgumentParser:
     """Build the public `cognityx-evaluator evaluate pair` command tree."""
     parser = argparse.ArgumentParser(prog="cognityx-evaluator")
     commands = parser.add_subparsers(dest="command", required=True)
+    config = commands.add_parser("config", help="Inspect semantic judge settings")
+    config_commands = config.add_subparsers(dest="config_action", required=True)
+    for name in ("show", "validate"):
+        selected = config_commands.add_parser(name)
+        selected.add_argument("--judge-config", type=Path)
     evaluate = commands.add_parser("evaluate", help="Score saved Inference output")
     targets = evaluate.add_subparsers(dest="target", required=True)
     pair = targets.add_parser("pair", help="Score one verified base/adapter pair")
@@ -50,15 +58,20 @@ def main(argv: list[str] | None = None) -> int:
     """Evaluate a pair and print its authoritative manifest reference."""
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "config":
+        try:
+            report = resolve_judge_configuration(args.judge_config).to_dict()
+        except (OSError, UnicodeError, ValueError, KeyError, TypeError) as exc:
+            report = _config_error(args.judge_config, exc)
+            print(json.dumps(report, indent=2, sort_keys=True))
+            return 2
+        print(json.dumps(report, indent=2, sort_keys=True))
+        return 0
     try:
         runtime = _storage_runtime(args.storage_config, args.storage_root)
         judge = None
         if args.judge_config and not args.deterministic_only:
-            value = _read_config(Path(args.judge_config))
-            selected = value.get("judge", value)
-            if not isinstance(selected, dict):
-                raise ValueError("judge configuration must be an object")
-            judge = JudgeConfig.from_dict(selected)
+            judge = resolve_judge_configuration(Path(args.judge_config)).judge
         tracking = TrackingConfig(
             backend=args.tracking_backend,
             tracking_uri=args.tracking_uri,
@@ -123,3 +136,132 @@ def _read_config(path: Path) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError("configuration file must contain an object")
     return value
+
+
+@dataclass(frozen=True, slots=True)
+class JudgeConfigResolution:
+    judge: JudgeConfig | None
+    path: Path | None
+    file_sha256: str | None
+    changed_keys: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        effective = {
+            "deterministic_only": self.judge is None,
+            "judge": _safe_value(asdict(self.judge)) if self.judge else None,
+        }
+        effective_keys = (
+            sorted(f"judge.{name}" for name in asdict(self.judge)) if self.judge else []
+        )
+        return {
+            "component": "evaluator",
+            "configuration_kind": "scientific-workload",
+            "valid": True,
+            "master_config": {
+                "kind": "file" if self.path is not None else "built-in",
+                "path": str(self.path) if self.path is not None else None,
+                "selected_by": "explicit" if self.path is not None else "built-in",
+                "sha256": self.file_sha256,
+            },
+            "config_layers": (
+                [
+                    {
+                        "path": str(self.path),
+                        "selected_by": "explicit",
+                        "sha256": self.file_sha256,
+                        "changed_keys": list(self.changed_keys),
+                    }
+                ]
+                if self.path is not None
+                else []
+            ),
+            "field_sources": {
+                key: str(self.path) if key in self.changed_keys else "built-in"
+                for key in effective_keys
+            },
+            "overrides": [],
+            "effective": effective,
+            "warnings": [],
+            "errors": [],
+        }
+
+
+def resolve_judge_configuration(path: str | Path | None) -> JudgeConfigResolution:
+    if path is None:
+        return JudgeConfigResolution(None, None, None)
+    selected_path = Path(path).expanduser().resolve()
+    raw = selected_path.read_bytes()
+    if selected_path.suffix.lower() == ".json":
+        value = json.loads(raw)
+    else:
+        value = tomllib.loads(raw.decode("utf-8"))
+    if not isinstance(value, dict):
+        raise ValueError("configuration file must contain an object")
+    selected = value.get("judge", value)
+    if not isinstance(selected, dict):
+        raise ValueError("judge configuration must be an object")
+    return JudgeConfigResolution(
+        judge=JudgeConfig.from_dict(selected),
+        path=selected_path,
+        file_sha256=sha256(raw).hexdigest(),
+        changed_keys=tuple(sorted(f"judge.{name}" for name in selected)),
+    )
+
+
+def _safe_value(value: Any, key: str = "") -> Any:
+    if any(
+        marker in key.lower() for marker in ("secret", "password", "token", "api_key")
+    ):
+        return "<redacted>" if value is not None else None
+    if isinstance(value, dict):
+        return {str(name): _safe_value(item, str(name)) for name, item in value.items()}
+    if isinstance(value, str) and "://" in value:
+        return _redacted_uri(value)
+    return value
+
+
+def _redacted_uri(value: str) -> str:
+    parsed = urlsplit(value)
+    host = parsed.hostname or ""
+    if parsed.port is not None:
+        host = f"{host}:{parsed.port}"
+    netloc = (
+        host
+        if parsed.username is not None or parsed.password is not None
+        else parsed.netloc
+    )
+    query = urlencode(
+        [
+            (
+                name,
+                "<redacted>"
+                if any(
+                    marker in name.lower()
+                    for marker in ("secret", "password", "token", "api_key")
+                )
+                else item,
+            )
+            for name, item in parse_qsl(parsed.query, keep_blank_values=True)
+        ]
+    )
+    return urlunsplit((parsed.scheme, netloc, parsed.path, query, parsed.fragment))
+
+
+def _config_error(path: Path | None, exc: Exception) -> dict[str, Any]:
+    return {
+        "component": "evaluator",
+        "configuration_kind": "scientific-workload",
+        "valid": False,
+        "master_config": {
+            "kind": "file" if path is not None else "built-in",
+            "path": str(path.expanduser().resolve()) if path is not None else None,
+            "selected_by": "explicit" if path is not None else "built-in",
+            "sha256": None,
+        },
+        "config_layers": [],
+        "field_sources": {},
+        "overrides": [],
+        "effective": {},
+        "warnings": [],
+        "errors": [{"code": "configuration_invalid", "message": str(exc)}],
+    }
