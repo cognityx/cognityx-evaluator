@@ -28,3 +28,18 @@ presence alone does not prove what the sentence means. Positive semantic
 scores are therefore conservative, and a base-versus-adapter result is reported
 only when both answers have a finalized score. Missing evidence is reported as
 an unresolved comparison, not as a tie.
+
+## Inspect judge configuration
+
+The optional judge file defines a scientific scoring method, so it remains an
+explicit input rather than an ambient component setting. Inspect it without
+Storage, pair-manifest reads, provider calls, tracking, or publication:
+
+```bash
+cognityx-evaluator config show
+cognityx-evaluator config validate --judge-config judge.toml
+```
+
+Without a judge file, the report truthfully shows the built-in
+deterministic-only state. With a file, it reports the normalized path, exact
+file-byte SHA-256, secret-safe effective judge identity, and validation result.
